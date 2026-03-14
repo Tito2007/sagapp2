@@ -1,0 +1,68 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAllowed() {
+      return true;
+    }
+    
+    // ═══════════════════════════════════════════════════════════
+    // 🔑 QR CODES - EL REGISTRO MAESTRO
+    // ═══════════════════════════════════════════════════════════
+    match /qrCodes/{document=**} {
+      allow read, create, update, delete: if isAllowed();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 👥 EMPLEADOS
+    // ═══════════════════════════════════════════════════════════
+    match /empleados/{document=**} {
+      allow read, create, update, delete: if isAllowed();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 🔧 HERRAMIENTAS
+    // ═══════════════════════════════════════════════════════════
+    match /herramientas/{document=**} {
+      allow read, create, update, delete: if isAllowed();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 🔐 ADMINS
+    // ═══════════════════════════════════════════════════════════
+    match /admins/{document=**} {
+      allow read, create, update, delete: if isAllowed();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 📋 PRESTAMOS
+    // ═══════════════════════════════════════════════════════════
+    match /prestamos/{document=**} {
+      allow read, create, update, delete: if isAllowed();
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 🔍 QR SCAN LOGS - AUDITORÍA (SOLO LECTURA Y CREACIÓN)
+    // ═══════════════════════════════════════════════════════════
+    match /qrScanLogs/{document=**} {
+      allow read, create: if isAllowed();
+      allow update: if false;  // No actualizar logs
+      allow delete: if false;  // No eliminar logs
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // 📋 ACTION LOGS - ACCIONES AUTORIZADAS (SOLO LECTURA Y CREACIÓN)
+    // ═══════════════════════════════════════════════════════════
+    match /actionLogs/{document=**} {
+      allow read, create: if isAllowed();
+      allow update: if false;  // No actualizar logs
+      allow delete: if false;  // No eliminar logs
+    }
+
+    // 📋 LOGS LEGACY - COMPATIBILIDAD CON CÓDIGO ACTUAL
+    match /logs/{document=**} {
+      allow read, create: if isAllowed();
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}

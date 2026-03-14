@@ -1,0 +1,10 @@
+Punto de restauracion creado: 20260310-173042
+Proyecto: SIGE - Sistema de Gestion de Equipos
+Contenido:
+- src/
+- package.json
+- package-lock.json
+- electron.js
+- firebase.json
+- firestore.rules
+- .env.example (si existia)

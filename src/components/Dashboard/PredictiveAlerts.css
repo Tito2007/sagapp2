@@ -1,0 +1,269 @@
+/* ============================================================
+   Escudo de Prevención — PredictiveAlerts.css
+   ============================================================ */
+
+/* SECCIÓN PRINCIPAL */
+.pa-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+/* CABECERA COLAPSABLE */
+.pa-section-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.875rem 1.25rem;
+  background: #0f172a;
+  border: none;
+  cursor: pointer;
+  gap: 0.75rem;
+  transition: background 0.15s;
+}
+
+.pa-section-header:hover {
+  background: #1e293b;
+}
+
+.pa-section-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pa-shield-icon {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.pa-section-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.pa-collapse-icon {
+  color: #94a3b8;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+/* BADGES DE RESUMEN EN CABECERA */
+.pa-summary-badges {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-left: 6px;
+}
+
+.pa-summary-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.pa-summary-badge--critical {
+  background: #dc2626;
+  color: #fff;
+}
+
+.pa-summary-badge--warning {
+  background: #f97316;
+  color: #fff;
+}
+
+.pa-summary-badge--info {
+  background: #eab308;
+  color: #fff;
+}
+
+/* CUERPO */
+.pa-body {
+  padding: 20px 22px;
+}
+
+.pa-intro {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0 0 16px;
+}
+
+/* ESTADO VACÍO */
+.pa-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 16px;
+  gap: 8px;
+  text-align: center;
+}
+
+.pa-empty-icon {
+  font-size: 36px;
+}
+
+.pa-empty-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: #16a34a;
+  margin: 0;
+}
+
+.pa-empty-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  max-width: 380px;
+  margin: 0;
+}
+
+/* GRID DE ALERTAS */
+.pa-alerts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+/* TARJETA DE ALERTA */
+.pa-card {
+  border: 1.5px solid;
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: box-shadow 0.2s;
+}
+
+.pa-card:hover {
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+}
+
+.pa-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.pa-card-icon {
+  font-size: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.pa-card-title-block {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pa-card-tool-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.pa-card-brand,
+.pa-card-model {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pa-card-badge {
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  padding: 3px 8px;
+  border-radius: 20px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  letter-spacing: 0.03em;
+}
+
+/* MENSAJE */
+.pa-card-message {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* BARRA DE PROGRESO */
+.pa-progress-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pa-progress-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.pa-progress-label-right {
+  font-weight: 700;
+}
+
+.pa-progress-track {
+  position: relative;
+  height: 8px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: visible;
+}
+
+.pa-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+}
+
+/* Marcador de umbral al 85% */
+.pa-progress-marker {
+  position: absolute;
+  top: -2px;
+  height: 12px;
+  width: 2px;
+  background: var(--text-muted);
+  border-radius: 2px;
+}
+
+.pa-progress-marker--85 {
+  left: 85%;
+}
+
+.pa-progress-sublabels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* PIE DE TARJETA */
+.pa-card-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+}
+
+.pa-card-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}

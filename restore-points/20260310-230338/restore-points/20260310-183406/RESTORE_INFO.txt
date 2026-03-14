@@ -1,0 +1,10 @@
+Punto de restauracion creado: 20260310-183406
+Motivo: Migrar herramientas de QR a codigo de barras
+Contenido:
+- src/
+- package.json
+- package-lock.json
+- electron.js
+- firebase.json
+- firestore.rules
+- .env.example (si existia)

@@ -1,0 +1,10 @@
+Punto de restauracion creado: 20260310-174927
+Motivo: Pruebas con lector QR desde celular
+Contenido:
+- src/
+- package.json
+- package-lock.json
+- electron.js
+- firebase.json
+- firestore.rules
+- .env.example (si existia)

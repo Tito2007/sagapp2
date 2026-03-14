@@ -1,0 +1,653 @@
+import React, { useState, useEffect, useContext } from 'react';
+import {
+  getAllTools,
+  createTool,
+  updateTool,
+  deleteTool,
+  appendToolHistory,
+} from '../../services/firebaseService';
+import { printQRCode } from '../../utils/qrGenerator';
+import { TOOL_STATUS, getStatusLabel } from '../../utils/validators';
+import { AppContext } from '../../renderer/App';
+import { useAdminAuth } from '../../hooks/useAdminAuth';
+import MaintenanceForm from './MaintenanceForm';
+import AdminAuthModal from '../AdminPanel/AdminAuthModal';
+import './Inventory.css';
+
+const Inventory = () => {
+  const { currentUser } = useContext(AppContext);
+  const { showAuthModal, setShowAuthModal, requestAdminAuth, verifyAdminQR } = useAdminAuth();
+
+  const [loading, setLoading] = useState(true);
+  const [tools, setTools] = useState([]);
+  const [filter, setFilter] = useState('all');
+
+  const [showForm, setShowForm] = useState(false);
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [showMaintenanceForm, setShowMaintenanceForm] = useState(false);
+  const [accessDeniedMessage, setAccessDeniedMessage] = useState(false);
+
+  const [toolToEdit, setToolToEdit] = useState(null);
+  const [toolToDelete, setToolToDelete] = useState(null);
+  const [toolForHistory, setToolForHistory] = useState(null);
+  const [toolForMaintenance, setToolForMaintenance] = useState(null);
+
+  const [formData, setFormData] = useState({
+    name: '',
+    description: '',
+    category: '',
+    serialNumber: '',
+    initialCondition: 'nueva',
+    manufactureDate: '',
+    expirationDate: '',
+  });
+
+  const [editFormData, setEditFormData] = useState({
+    name: '',
+    description: '',
+    category: '',
+    serialNumber: '',
+    initialCondition: 'nueva',
+    manufactureDate: '',
+    expirationDate: '',
+  });
+
+  useEffect(() => {
+    const loadTools = async () => {
+      try {
+        const allTools = await getAllTools();
+        setTools(allTools);
+      } catch (error) {
+        console.error('Error cargando inventario:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadTools();
+  }, []);
+
+  const filteredTools = tools.filter((tool) => {
+    if (filter === 'all') return true;
+    return tool.status === filter;
+  });
+
+  const formatToolDate = (dateValue) => {
+    if (!dateValue) return 'No definida';
+    const parsed = new Date(dateValue);
+    if (Number.isNaN(parsed.getTime())) return 'No definida';
+    return parsed.toLocaleDateString('es-MX');
+  };
+
+  const formatDateTime = (dateValue) => {
+    if (!dateValue) return 'N/A';
+    const parsed = new Date(dateValue);
+    if (Number.isNaN(parsed.getTime())) return 'N/A';
+    return parsed.toLocaleString('es-MX');
+  };
+
+  const getHistoryTypeLabel = (type) => {
+    const labels = {
+      create: 'Alta de herramienta',
+      update: 'Actualización',
+      maintenance: 'Mantenimiento',
+      loan: 'Préstamo',
+      return: 'Devolución',
+      repair: 'Reparación',
+      delete: 'Eliminación',
+    };
+    return labels[type] || type || 'Registro';
+  };
+
+  const handleAddTool = async (e) => {
+    e.preventDefault();
+
+    if (!formData.name.trim()) {
+      alert('El nombre de la herramienta es obligatorio.');
+      return;
+    }
+
+    if (
+      formData.manufactureDate &&
+      formData.expirationDate &&
+      formData.expirationDate < formData.manufactureDate
+    ) {
+      alert('La fecha de caducidad no puede ser menor a la fecha de fabricación.');
+      return;
+    }
+
+    try {
+      const payload = {
+        ...formData,
+        name: formData.name.trim(),
+        status:
+          formData.initialCondition === 'danada'
+            ? TOOL_STATUS.DAMAGED
+            : TOOL_STATUS.AVAILABLE,
+        qrCode: `TOOL-${Date.now()}`,
+        manufactureDate: formData.manufactureDate || null,
+        expirationDate: formData.expirationDate || null,
+      };
+
+      const created = await createTool(payload);
+      setTools((prev) => [...prev, created]);
+      setFormData({
+        name: '',
+        description: '',
+        category: '',
+        serialNumber: '',
+        initialCondition: 'nueva',
+        manufactureDate: '',
+        expirationDate: '',
+      });
+      setShowForm(false);
+      printQRCode(created.qrCode, created.name);
+    } catch (error) {
+      console.error('Error creando herramienta:', error);
+      alert('No se pudo registrar la herramienta.');
+    }
+  };
+
+  const openHistoryModal = (tool) => {
+    setToolForHistory(tool);
+    setShowHistoryModal(true);
+  };
+
+  const handleOpenMaintenance = (tool) => {
+    setToolForMaintenance(tool);
+    setShowMaintenanceForm(true);
+  };
+
+  const handleSaveMaintenance = async (maintenanceData) => {
+    if (!toolForMaintenance?.id) return;
+
+    try {
+      await appendToolHistory(toolForMaintenance.id, {
+        type: 'maintenance',
+        userName: currentUser?.name || 'Sistema',
+        userNomina: currentUser?.nomina || 'N/A',
+        notes: `Tecnico: ${maintenanceData.technician}. Falla: ${maintenanceData.issue}. Estado final: ${maintenanceData.finalState}.`,
+      });
+
+      const refreshed = await getAllTools();
+      setTools(refreshed);
+      setShowMaintenanceForm(false);
+      setToolForMaintenance(null);
+    } catch (error) {
+      console.error('Error guardando mantenimiento:', error);
+      alert('No se pudo guardar la ficha de mantenimiento.');
+    }
+  };
+
+  const handleMarkAsRepaired = async (toolId) => {
+    try {
+      await updateTool(toolId, { status: TOOL_STATUS.AVAILABLE });
+      setTools((prev) =>
+        prev.map((tool) =>
+          tool.id === toolId ? { ...tool, status: TOOL_STATUS.AVAILABLE } : tool
+        )
+      );
+    } catch (error) {
+      console.error('Error marcando reparada:', error);
+      alert('No se pudo actualizar el estado de la herramienta.');
+    }
+  };
+
+  const handleOpenEditTool = (tool) => {
+    setToolToEdit(tool);
+    setEditFormData({
+      name: tool.name || '',
+      description: tool.description || '',
+      category: tool.category || '',
+      serialNumber: tool.serialNumber || '',
+      initialCondition: tool.initialCondition || 'nueva',
+      manufactureDate: tool.manufactureDate || '',
+      expirationDate: tool.expirationDate || '',
+    });
+    setShowEditForm(true);
+  };
+
+  const handleUpdateTool = async (e) => {
+    e.preventDefault();
+
+    if (editFormData.manufactureDate && editFormData.expirationDate && editFormData.expirationDate < editFormData.manufactureDate) {
+      alert('La fecha de caducidad no puede ser menor a la fecha de fabricación.');
+      return;
+    }
+
+    if (!toolToEdit) {
+      return;
+    }
+
+    try {
+      const updates = {
+        ...editFormData,
+        manufactureDate: editFormData.manufactureDate || null,
+        expirationDate: editFormData.expirationDate || null,
+      };
+
+      if (editFormData.initialCondition === 'danada') {
+        updates.status = TOOL_STATUS.DAMAGED;
+      }
+
+      await updateTool(toolToEdit.id, updates);
+
+      setTools((prev) =>
+        prev.map((tool) =>
+          tool.id === toolToEdit.id
+            ? { ...tool, ...updates }
+            : tool
+        )
+      );
+
+      setShowEditForm(false);
+      setToolToEdit(null);
+    } catch (error) {
+      console.error('Error actualizando herramienta:', error);
+      alert('No se pudo actualizar la herramienta. Intenta de nuevo.');
+    }
+  };
+
+  const handleDeleteTool = async (tool) => {
+    // Mostrar mensaje de acceso denegado si es operador
+    if (currentUser?.role === 'operator') {
+      setToolToDelete(tool);
+      setAccessDeniedMessage(true);
+      
+      // Solicitar autenticación de administrador
+      setTimeout(() => {
+        requestAdminAuth(
+          (adminData) => {
+            // Ejecutar eliminación después de autenticación exitosa
+            executeDeleteTool(tool.id, tool.name, adminData.adminName);
+          },
+          `Eliminar herramienta "${tool.name}" del inventario`,
+          currentUser.name
+        );
+        setAccessDeniedMessage(false);
+      }, 1500);
+    } else {
+      // Admin puede eliminar directamente
+      executeDeleteTool(tool.id, tool.name, currentUser?.name);
+    }
+  };
+
+  const executeDeleteTool = async (toolId, toolName, authorizedBy) => {
+    try {
+      await deleteTool(toolId);
+      setTools(tools.filter(t => t.id !== toolId));
+      setToolToDelete(null);
+      console.log(`✅ Herramienta "${toolName}" eliminada. Autorizado por: ${authorizedBy}`);
+    } catch (error) {
+      console.error('Error eliminando herramienta:', error);
+    }
+  };
+
+  if (loading) {
+    return <div className="inventory-loading">Cargando inventario...</div>;
+  }
+
+  return (
+    <div className="inventory">
+      <div className="inventory-header">
+        <h1 className="page-title">Inventario y Gestión</h1>
+        <button
+          className="btn btn-primary"
+          onClick={() => setShowForm(!showForm)}
+        >
+          {showForm ? '❌ Cancelar' : '➕ Nueva Herramienta'}
+        </button>
+      </div>
+
+      {/* FORMULARIO DE NUEVA HERRAMIENTA */}
+      {showForm && (
+        <div className="form-card">
+          <h2>Registrar Nueva Herramienta</h2>
+          <form onSubmit={handleAddTool}>
+            <div className="form-grid">
+              <div className="input-group">
+                <label className="input-label">Nombre de la herramienta *</label>
+                <input
+                  className="input-field"
+                  type="text"
+                  placeholder="Ej: Taladro, Martillo, etc."
+                  value={formData.name}
+                  onChange={e => setFormData({ ...formData, name: e.target.value })}
+                  required
+                />
+              </div>
+              <div className="input-group">
+                <label className="input-label">Categoría</label>
+                <input
+                  className="input-field"
+                  type="text"
+                  placeholder="Ej: power-tools"
+                  value={formData.category}
+                  onChange={e => setFormData({ ...formData, category: e.target.value })}
+                />
+              </div>
+              <div className="input-group">
+                <label className="input-label">Número de serie</label>
+                <input
+                  className="input-field"
+                  type="text"
+                  placeholder="Ej: SR-001"
+                  value={formData.serialNumber}
+                  onChange={e => setFormData({ ...formData, serialNumber: e.target.value })}
+                />
+              </div>
+              <div className="input-group">
+                <label className="input-label">Estado inicial</label>
+                <select
+                  className="input-field"
+                  value={formData.initialCondition}
+                  onChange={e => setFormData({ ...formData, initialCondition: e.target.value })}
+                >
+                  <option value="nueva">Nueva</option>
+                  <option value="usada">Usada</option>
+                  <option value="danada">Dañada</option>
+                </select>
+              </div>
+              <div className="input-group">
+                <label className="input-label">Fecha de fabricación</label>
+                <input
+                  className="input-field"
+                  type="date"
+                  value={formData.manufactureDate}
+                  onChange={e => setFormData({ ...formData, manufactureDate: e.target.value })}
+                />
+              </div>
+              <div className="input-group">
+                <label className="input-label">Fecha de caducidad</label>
+                <input
+                  className="input-field"
+                  type="date"
+                  value={formData.expirationDate}
+                  onChange={e => setFormData({ ...formData, expirationDate: e.target.value })}
+                />
+              </div>
+              <div className="input-group full-width">
+                <label className="input-label">Descripción</label>
+                <textarea
+                  className="input-field"
+                  rows="3"
+                  placeholder="Detalles de la herramienta"
+                  value={formData.description}
+                  onChange={e => setFormData({ ...formData, description: e.target.value })}
+                />
+              </div>
+            </div>
+            <button type="submit" className="btn btn-success">
+              ✅ Registrar y Generar QR
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* FORMULARIO DE MANTENIMIENTO OPCIONAL */}
+      {showMaintenanceForm && toolForMaintenance && (
+        <div className="modal-overlay" onClick={() => setShowMaintenanceForm(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <MaintenanceForm tool={toolForMaintenance} onSave={handleSaveMaintenance} />
+            <button className="modal-close" onClick={() => setShowMaintenanceForm(false)}>✕</button>
+          </div>
+        </div>
+      )}
+
+      {showEditForm && toolToEdit && (
+        <div className="modal-overlay" onClick={() => setShowEditForm(false)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="form-card">
+              <h2>Editar herramienta</h2>
+              <form onSubmit={handleUpdateTool}>
+                <div className="form-grid">
+                  <div className="input-group">
+                    <label className="input-label">Nombre *</label>
+                    <input
+                      className="input-field"
+                      type="text"
+                      value={editFormData.name}
+                      onChange={e => setEditFormData({ ...editFormData, name: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Categoría</label>
+                    <input
+                      className="input-field"
+                      type="text"
+                      value={editFormData.category}
+                      onChange={e => setEditFormData({ ...editFormData, category: e.target.value })}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Serie</label>
+                    <input
+                      className="input-field"
+                      type="text"
+                      value={editFormData.serialNumber}
+                      onChange={e => setEditFormData({ ...editFormData, serialNumber: e.target.value })}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Estado inicial</label>
+                    <select
+                      className="input-field"
+                      value={editFormData.initialCondition}
+                      onChange={e => setEditFormData({ ...editFormData, initialCondition: e.target.value })}
+                    >
+                      <option value="nueva">Nueva</option>
+                      <option value="usada">Usada</option>
+                      <option value="danada">Dañada</option>
+                    </select>
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Fabricación</label>
+                    <input
+                      className="input-field"
+                      type="date"
+                      value={editFormData.manufactureDate}
+                      onChange={e => setEditFormData({ ...editFormData, manufactureDate: e.target.value })}
+                    />
+                  </div>
+                  <div className="input-group">
+                    <label className="input-label">Caducidad</label>
+                    <input
+                      className="input-field"
+                      type="date"
+                      value={editFormData.expirationDate}
+                      onChange={e => setEditFormData({ ...editFormData, expirationDate: e.target.value })}
+                    />
+                  </div>
+                  <div className="input-group full-width">
+                    <label className="input-label">Descripción</label>
+                    <textarea
+                      className="input-field"
+                      rows="3"
+                      value={editFormData.description}
+                      onChange={e => setEditFormData({ ...editFormData, description: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="tool-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setShowEditForm(false)}
+                  >
+                    Cancelar
+                  </button>
+                  <button type="submit" className="btn btn-success">
+                    Guardar cambios
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FILTROS */}
+      <div className="filters">
+        <button
+          className={`filter-btn ${filter === 'all' ? 'active' : ''}`}
+          onClick={() => setFilter('all')}
+        >
+          Todas ({tools.length})
+        </button>
+        <button
+          className={`filter-btn ${filter === TOOL_STATUS.AVAILABLE ? 'active' : ''}`}
+          onClick={() => setFilter(TOOL_STATUS.AVAILABLE)}
+        >
+          🟢 Disponibles ({tools.filter(t => t.status === TOOL_STATUS.AVAILABLE).length})
+        </button>
+        <button
+          className={`filter-btn ${filter === TOOL_STATUS.IN_USE ? 'active' : ''}`}
+          onClick={() => setFilter(TOOL_STATUS.IN_USE)}
+        >
+          🟡 En Uso ({tools.filter(t => t.status === TOOL_STATUS.IN_USE).length})
+        </button>
+        <button
+          className={`filter-btn ${filter === TOOL_STATUS.DAMAGED ? 'active' : ''}`}
+          onClick={() => setFilter(TOOL_STATUS.DAMAGED)}
+        >
+          🔴 Dañadas ({tools.filter(t => t.status === TOOL_STATUS.DAMAGED).length})
+        </button>
+      </div>
+
+      {/* TABLA DE HERRAMIENTAS */}
+      {filteredTools.length === 0 ? (
+        <div className="empty-state">
+          <div className="empty-icon">📦</div>
+          <p>No hay herramientas en este estado</p>
+        </div>
+      ) : (
+        <div className="tools-grid">
+          {filteredTools.map(tool => (
+            <div key={tool.id} className="tool-card">
+              <div className="tool-header">
+                <h3 className="tool-name">{tool.name}</h3>
+                <span className={`status-badge status-${tool.status}`}>
+                  {getStatusLabel(tool.status)}
+                </span>
+              </div>
+              <div className="tool-details">
+                <p><strong>Nómina:</strong> {tool.nomina || 'Sin nómina'}</p>
+                <p><strong>Serie:</strong> {tool.serialNumber}</p>
+                <p><strong>Categoría:</strong> {tool.category}</p>
+                <p><strong>Estado Inicial:</strong> {tool.initialCondition || 'No definido'}</p>
+                {tool.status === TOOL_STATUS.DAMAGED && (
+                  <p><strong>Bloqueo:</strong> ⛔ BLOQUEADA POR DANO (requiere reparacion)</p>
+                )}
+                <p><strong>Fabricación:</strong> {formatToolDate(tool.manufactureDate)}</p>
+                <p><strong>Caducidad:</strong> {formatToolDate(tool.expirationDate)}</p>
+                {tool.description && <p><strong>Descripción:</strong> {tool.description}</p>}
+              </div>
+              <div className="tool-actions">
+                <button
+                  className="btn btn-small btn-info"
+                  onClick={() => handleOpenMaintenance(tool)}
+                >
+                  🛠️ Mantenimiento
+                </button>
+                <button
+                  className="btn btn-small btn-secondary"
+                  onClick={() => printQRCode(tool.qrCode, tool.name)}
+                >
+                  🖨️ Imprimir QR
+                </button>
+                <button
+                  className="btn btn-small btn-secondary"
+                  onClick={() => openHistoryModal(tool)}
+                >
+                  📜 Historial
+                </button>
+                <button
+                  className="btn btn-small btn-primary"
+                  onClick={() => handleOpenEditTool(tool)}
+                >
+                  ✏️ Editar
+                </button>
+                {tool.status === TOOL_STATUS.DAMAGED && (
+                  <button
+                    className="btn btn-small btn-success"
+                    onClick={() => handleMarkAsRepaired(tool.id)}
+                  >
+                    ✅ Reparado
+                  </button>
+                )}
+                <button
+                  className="btn btn-small btn-danger"
+                  onClick={() => handleDeleteTool(tool)}
+                >
+                  🗑️ Eliminar
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* MODAL HISTORIAL DE HERRAMIENTA */}
+      {showHistoryModal && toolForHistory && (
+        <div className="overlay-modal" onClick={() => setShowHistoryModal(false)}>
+          <div className="history-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="history-modal-header">
+              <h2>📜 Historial de {toolForHistory.name}</h2>
+              <button
+                className="history-close"
+                onClick={() => setShowHistoryModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            {!Array.isArray(toolForHistory.history) || toolForHistory.history.length === 0 ? (
+              <p className="history-empty">No hay novedades registradas para esta herramienta.</p>
+            ) : (
+              <div className="history-list">
+                {[...toolForHistory.history]
+                  .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
+                  .map((entry, index) => (
+                    <div key={`${entry.createdAt || 'entry'}-${index}`} className="history-item">
+                      <div className="history-item-top">
+                        <strong>{getHistoryTypeLabel(entry.type)}</strong>
+                        <span>{formatDateTime(entry.createdAt)}</span>
+                      </div>
+                      <p><strong>Usuario:</strong> {entry.userName || 'N/A'} ({entry.userNomina || 'N/A'})</p>
+                      <p><strong>Detalle:</strong> {entry.notes || 'Sin detalle'}</p>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* MODAL ACCESO DENEGADO */}
+      {accessDeniedMessage && (
+        <div className="overlay-modal">
+          <div className="access-denied-modal">
+            <h2>🔒 Acceso Denegado</h2>
+            <p>Escanee el Carnet de Administrador para Autorizar esta acción.</p>
+            <div className="modal-loading">
+              <span className="spinner"></span>
+              Abriendo lector QR...
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL AUTENTICACIÓN DE ADMINISTRADOR */}
+      <AdminAuthModal
+        isOpen={showAuthModal}
+        onClose={() => setShowAuthModal(false)}
+        onSuccess={verifyAdminQR}
+        actionDescription={`Eliminar herramienta "${toolToDelete?.name}" del inventario`}
+      />
+    </div>
+  );
+};
+
+export default Inventory;

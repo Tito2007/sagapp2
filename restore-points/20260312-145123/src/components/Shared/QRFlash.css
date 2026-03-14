@@ -1,0 +1,49 @@
+.qr-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  animation: qr-flash-fade 1s ease forwards;
+  pointer-events: none;
+}
+
+.qr-flash--success {
+  background: rgba(22, 163, 74, 0.92);
+}
+
+.qr-flash--error {
+  background: rgba(220, 38, 38, 0.92);
+}
+
+.qr-flash--warning {
+  background: rgba(202, 138, 4, 0.92);
+}
+
+.qr-flash-icon {
+  font-size: 6rem;
+  font-weight: 900;
+  color: white;
+  line-height: 1;
+  text-shadow: 0 2px 16px rgba(0,0,0,0.3);
+}
+
+.qr-flash-message {
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: white;
+  text-align: center;
+  max-width: 640px;
+  padding: 0 24px;
+  text-shadow: 0 1px 8px rgba(0,0,0,0.25);
+}
+
+@keyframes qr-flash-fade {
+  0%   { opacity: 0; }
+  15%  { opacity: 1; }
+  70%  { opacity: 1; }
+  100% { opacity: 0; }
+}
